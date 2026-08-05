@@ -10,6 +10,7 @@ import { SerialDetailInfoCard } from "../SerialDetailInfoCard";
 import { EtcdDetailInfoCard } from "../EtcdDetailInfoCard";
 import { KafkaDetailInfoCard } from "../KafkaDetailInfoCard";
 import { OSSDetailInfoCard } from "../OSSDetailInfoCard";
+import { ElasticsearchDetailInfoCard } from "../ElasticsearchDetailInfoCard";
 
 afterEach(() => {
   cleanup();
@@ -414,5 +415,77 @@ describe("OSSDetailInfoCard", () => {
     const asset = makeAsset("oss", {});
     const { container } = render(<OSSDetailInfoCard asset={asset} sshTunnelName={noopTunnel} />);
     expect(container).toBeDefined();
+  });
+});
+
+describe("ElasticsearchDetailInfoCard", () => {
+  it("empty auth_type renders as None, not Basic", () => {
+    // 后端空 auth_type 语义为 none,前端表单默认也已是 none;详情卡必须保持一致,
+    // 否则打开一个无认证开发集群会看到 "Basic" 字样,误以为凭据必填。
+    const asset = makeAsset("elasticsearch", {
+      urls: ["http://localhost:9200"],
+    });
+    const { getByText, queryByText } = render(<ElasticsearchDetailInfoCard asset={asset} sshTunnelName={noopTunnel} />);
+    expect(getByText("asset.elasticsearchAuthNone")).toBeInTheDocument();
+    expect(queryByText("asset.elasticsearchAuthBasic")).not.toBeInTheDocument();
+  });
+
+  it("auth_type 'none' renders as None", () => {
+    const asset = makeAsset("elasticsearch", {
+      urls: ["http://es:9200"],
+      auth_type: "none",
+    });
+    const { getByText, queryByText } = render(<ElasticsearchDetailInfoCard asset={asset} sshTunnelName={noopTunnel} />);
+    expect(getByText("asset.elasticsearchAuthNone")).toBeInTheDocument();
+    expect(queryByText("asset.elasticsearchAuthBasic")).not.toBeInTheDocument();
+  });
+
+  it("auth_type 'basic' renders as Basic and shows the username", () => {
+    const asset = makeAsset("elasticsearch", {
+      urls: ["https://es"],
+      auth_type: "basic",
+      username: "alice",
+      credential_id: 7,
+    });
+    const { getByText } = render(<ElasticsearchDetailInfoCard asset={asset} sshTunnelName={noopTunnel} />);
+    expect(getByText("asset.elasticsearchAuthBasic")).toBeInTheDocument();
+    expect(getByText("alice")).toBeInTheDocument();
+    expect(getByText("●●●●●●")).toBeInTheDocument(); // MASKED_SECRET
+  });
+
+  it("auth_type 'apikey' renders as API Key and masks the key", () => {
+    const asset = makeAsset("elasticsearch", {
+      urls: ["https://es"],
+      auth_type: "apikey",
+      api_key: "secret-key",
+    });
+    const { getByText, queryByText } = render(<ElasticsearchDetailInfoCard asset={asset} sshTunnelName={noopTunnel} />);
+    expect(getByText("asset.elasticsearchAuthApiKey")).toBeInTheDocument();
+    expect(getByText("●●●●●●")).toBeInTheDocument();
+    expect(queryByText("secret-key")).not.toBeInTheDocument();
+  });
+
+  it("legacy auth_type 'api_key' normalizes to API Key display", () => {
+    // 旧资产可能带着非规范的 'api_key';表单侧 parseElasticsearchAuthType 会归一
+    // 为 'apikey',详情卡必须沿用同一归一规则,否则会丢掉 key 提示并显示成 Basic。
+    const asset = makeAsset("elasticsearch", {
+      urls: ["https://es"],
+      auth_type: "api_key",
+      api_key: "secret-key",
+    });
+    const { getByText, queryByText } = render(<ElasticsearchDetailInfoCard asset={asset} sshTunnelName={noopTunnel} />);
+    expect(getByText("asset.elasticsearchAuthApiKey")).toBeInTheDocument();
+    expect(queryByText("asset.elasticsearchAuthBasic")).not.toBeInTheDocument();
+  });
+
+  it("unknown auth_type falls back to None, matching the form default", () => {
+    // 防止详情页与表单默认走两条不同的兜底,产生交互不一致。
+    const asset = makeAsset("elasticsearch", {
+      urls: ["https://es"],
+      auth_type: "oauth",
+    });
+    const { getByText, queryByText } = render(<ElasticsearchDetailInfoCard asset={asset} sshTunnelName={noopTunnel} />);
+    expect(getByText("asset.elasticsearchAuthNone")).toBeInTheDocument();
+    expect(queryByText("asset.elasticsearchAuthBasic")).not.toBeInTheDocument();
   });
 });

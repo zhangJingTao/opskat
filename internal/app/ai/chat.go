@@ -484,6 +484,12 @@ func (a *AI) SendAIMessage(convID int64, messages []runner.Message, aiCtx runner
 	if a.kafkaSvc != nil {
 		chatCtx = helper.WithKafkaService(chatCtx, a.kafkaSvc)
 	}
+	if a.rocketmqSvc != nil {
+		chatCtx = helper.WithRocketMQService(chatCtx, a.rocketmqSvc)
+	}
+	if a.elasticsearchSvc != nil {
+		chatCtx = helper.WithElasticsearchService(chatCtx, a.elasticsearchSvc)
+	}
 	if a.serialMgr != nil {
 		chatCtx = helper.WithSerialManager(chatCtx, a.serialMgr)
 	}

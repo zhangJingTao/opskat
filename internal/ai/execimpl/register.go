@@ -58,6 +58,16 @@ func init() {
 			return helper.ExecKafkaOnAsset(ctx, asset, command, scope)
 		}, mustSkillDoc(asset_entity.AssetTypeKafka), helper.CanonicalizeKafkaCommand)
 
+	permission.RegisterExecutor(asset_entity.AssetTypeRocketMQ,
+		func(ctx context.Context, asset *asset_entity.Asset, command, scope string) (string, error) {
+			return helper.ExecRocketMQOnAsset(ctx, asset, command, scope)
+		}, mustSkillDoc(asset_entity.AssetTypeRocketMQ), helper.CanonicalizeRocketMQCommand)
+
+	permission.RegisterExecutor(asset_entity.AssetTypeElasticsearch,
+		func(ctx context.Context, asset *asset_entity.Asset, command, scope string) (string, error) {
+			return helper.ExecElasticsearchOnAsset(ctx, asset, command, scope)
+		}, mustSkillDoc(asset_entity.AssetTypeElasticsearch), helper.CanonicalizeElasticsearchCommand)
+
 	// 没有命令面、但可以被 put_asset 创建/更新的类型：只注册文档。
 	// exec 对它们仍然报 "no exec support yet"（RegisteredExecTypes 会跳过 exec == nil 的条目）。
 	for _, docOnly := range []string{

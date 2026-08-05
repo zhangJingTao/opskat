@@ -207,3 +207,70 @@ func EffectiveK8sPolicy(ctx context.Context, custom *asset_entity.K8sPolicy) *as
 	out.DenyList = AppendUnique(out.DenyList, defaults.DenyList...)
 	return out
 }
+
+// expandRocketMQPolicy / EffectiveRocketMQPolicy 复用 Kafka 的展开形态：RocketMQPolicy
+// 与 KafkaPolicy 是类型别名（policy/policy.go:140），AllowList / DenyList / Groups 字段
+// 形状一致，ResolveRocketMQGroups 拿到的 JSON 同样 unmarshal 到 KafkaPolicy 结构。
+// 不引第二份展开实现，理由与 MatchRocketMQRule 同：默认 DenyList 是不可覆盖地板，
+// 三份独立展开任一份跑错就会让默认 deny 静默失效。
+func expandRocketMQPolicy(ctx context.Context, p *asset_entity.RocketMQPolicy) *asset_entity.RocketMQPolicy {
+	out := &asset_entity.RocketMQPolicy{}
+	if p == nil {
+		return out
+	}
+	out.AllowList = append(out.AllowList, p.AllowList...)
+	out.DenyList = append(out.DenyList, p.DenyList...)
+	if len(p.Groups) > 0 {
+		allow, deny := ResolveRocketMQGroups(ctx, p.Groups)
+		out.AllowList = append(out.AllowList, allow...)
+		out.DenyList = append(out.DenyList, deny...)
+	}
+	return out
+}
+
+func EffectiveRocketMQPolicy(ctx context.Context, custom *asset_entity.RocketMQPolicy) *asset_entity.RocketMQPolicy {
+	custom = expandRocketMQPolicy(ctx, custom)
+	defaults := expandRocketMQPolicy(ctx, asset_entity.DefaultRocketMQPolicy())
+
+	out := &asset_entity.RocketMQPolicy{}
+	if len(custom.AllowList) > 0 {
+		out.AllowList = AppendUnique(out.AllowList, custom.AllowList...)
+	} else {
+		out.AllowList = AppendUnique(out.AllowList, defaults.AllowList...)
+	}
+	out.DenyList = AppendUnique(out.DenyList, custom.DenyList...)
+	out.DenyList = AppendUnique(out.DenyList, defaults.DenyList...)
+	return out
+}
+
+// expandElasticsearchPolicy / EffectiveElasticsearchPolicy 同 RocketMQ——
+// ElasticsearchPolicy = KafkaPolicy（policy/policy.go:150）。
+func expandElasticsearchPolicy(ctx context.Context, p *asset_entity.ElasticsearchPolicy) *asset_entity.ElasticsearchPolicy {
+	out := &asset_entity.ElasticsearchPolicy{}
+	if p == nil {
+		return out
+	}
+	out.AllowList = append(out.AllowList, p.AllowList...)
+	out.DenyList = append(out.DenyList, p.DenyList...)
+	if len(p.Groups) > 0 {
+		allow, deny := ResolveElasticsearchGroups(ctx, p.Groups)
+		out.AllowList = append(out.AllowList, allow...)
+		out.DenyList = append(out.DenyList, deny...)
+	}
+	return out
+}
+
+func EffectiveElasticsearchPolicy(ctx context.Context, custom *asset_entity.ElasticsearchPolicy) *asset_entity.ElasticsearchPolicy {
+	custom = expandElasticsearchPolicy(ctx, custom)
+	defaults := expandElasticsearchPolicy(ctx, asset_entity.DefaultElasticsearchPolicy())
+
+	out := &asset_entity.ElasticsearchPolicy{}
+	if len(custom.AllowList) > 0 {
+		out.AllowList = AppendUnique(out.AllowList, custom.AllowList...)
+	} else {
+		out.AllowList = AppendUnique(out.AllowList, defaults.AllowList...)
+	}
+	out.DenyList = AppendUnique(out.DenyList, custom.DenyList...)
+	out.DenyList = AppendUnique(out.DenyList, defaults.DenyList...)
+	return out
+}

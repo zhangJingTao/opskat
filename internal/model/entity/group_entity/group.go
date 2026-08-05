@@ -21,6 +21,8 @@ type Group struct {
 	KfkPolicy   string `gorm:"column:kafka_policy;type:text"`
 	K8sPol      string `gorm:"column:k8s_policy;type:text"`
 	EtdPolicy   string `gorm:"column:etcd_policy;type:text"`
+	RktPolicy   string `gorm:"column:rocketmq_policy;type:text"`
+	EsPolicy    string `gorm:"column:elasticsearch_policy;type:text"`
 	SortOrder   int    `gorm:"column:sort_order;default:0"`
 	Createtime  int64  `gorm:"column:createtime"`
 	Updatetime  int64  `gorm:"column:updatetime"`
@@ -160,5 +162,39 @@ func (g *Group) SetEtcdPolicy(p *policy.EtcdPolicy) error {
 		return err
 	}
 	g.EtdPolicy = s
+	return nil
+}
+
+// GetRocketMQPolicy 解析 RocketMQ 权限策略
+func (g *Group) GetRocketMQPolicy() (*policy.RocketMQPolicy, error) {
+	return jsonfield.UnmarshalOrDefault[policy.RocketMQPolicy](g.RktPolicy, "RocketMQ权限策略")
+}
+
+// SetRocketMQPolicy 序列化 RocketMQ 权限策略
+func (g *Group) SetRocketMQPolicy(p *policy.RocketMQPolicy) error {
+	s, err := jsonfield.MarshalOrClear(p, func(v *policy.RocketMQPolicy) bool {
+		return v.IsEmpty()
+	}, "RocketMQ权限策略")
+	if err != nil {
+		return err
+	}
+	g.RktPolicy = s
+	return nil
+}
+
+// GetElasticsearchPolicy 解析 Elasticsearch 权限策略
+func (g *Group) GetElasticsearchPolicy() (*policy.ElasticsearchPolicy, error) {
+	return jsonfield.UnmarshalOrDefault[policy.ElasticsearchPolicy](g.EsPolicy, "Elasticsearch权限策略")
+}
+
+// SetElasticsearchPolicy 序列化 Elasticsearch 权限策略
+func (g *Group) SetElasticsearchPolicy(p *policy.ElasticsearchPolicy) error {
+	s, err := jsonfield.MarshalOrClear(p, func(v *policy.ElasticsearchPolicy) bool {
+		return v.IsEmpty()
+	}, "Elasticsearch权限策略")
+	if err != nil {
+		return err
+	}
+	g.EsPolicy = s
 	return nil
 }

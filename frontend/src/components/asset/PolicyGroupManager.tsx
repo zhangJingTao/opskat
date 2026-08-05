@@ -549,7 +549,13 @@ export function PolicyGroupManager({ open, onOpenChange, onGroupsChanged, initia
                   <div className="grid grid-cols-2 gap-3">
                     <PolicyTagEditor
                       label={t(
-                        editState.policyType === "kafka" ? "asset.kafkaPolicyAllowList" : "asset.cmdPolicyAllowList"
+                        editState.policyType === "kafka"
+                          ? "asset.kafkaPolicyAllowList"
+                          : editState.policyType === "rocketmq"
+                            ? "asset.rocketmqPolicyAllowList"
+                            : editState.policyType === "elasticsearch"
+                              ? "asset.elasticsearchPolicyAllowList"
+                              : "asset.cmdPolicyAllowList"
                       )}
                       items={editState.policy.allow_list || []}
                       onAdd={
@@ -568,13 +574,25 @@ export function PolicyGroupManager({ open, onOpenChange, onGroupsChanged, initia
                               )
                       }
                       placeholder={t(
-                        editState.policyType === "kafka" ? "asset.kafkaPolicyPlaceholder" : "asset.cmdPolicyPlaceholder"
+                        editState.policyType === "kafka"
+                          ? "asset.kafkaPolicyPlaceholder"
+                          : editState.policyType === "rocketmq"
+                            ? "asset.rocketmqPolicyPlaceholder"
+                            : editState.policyType === "elasticsearch"
+                              ? "asset.elasticsearchPolicyPlaceholder"
+                              : "asset.cmdPolicyPlaceholder"
                       )}
                       variant="allow"
                     />
                     <PolicyTagEditor
                       label={t(
-                        editState.policyType === "kafka" ? "asset.kafkaPolicyDenyList" : "asset.cmdPolicyDenyList"
+                        editState.policyType === "kafka"
+                          ? "asset.kafkaPolicyDenyList"
+                          : editState.policyType === "rocketmq"
+                            ? "asset.rocketmqPolicyDenyList"
+                            : editState.policyType === "elasticsearch"
+                              ? "asset.elasticsearchPolicyDenyList"
+                              : "asset.cmdPolicyDenyList"
                       )}
                       items={editState.policy.deny_list || []}
                       onAdd={
@@ -593,7 +611,13 @@ export function PolicyGroupManager({ open, onOpenChange, onGroupsChanged, initia
                               )
                       }
                       placeholder={t(
-                        editState.policyType === "kafka" ? "asset.kafkaPolicyPlaceholder" : "asset.cmdPolicyPlaceholder"
+                        editState.policyType === "kafka"
+                          ? "asset.kafkaPolicyPlaceholder"
+                          : editState.policyType === "rocketmq"
+                            ? "asset.rocketmqPolicyPlaceholder"
+                            : editState.policyType === "elasticsearch"
+                              ? "asset.elasticsearchPolicyPlaceholder"
+                              : "asset.cmdPolicyPlaceholder"
                       )}
                       variant="deny"
                     />

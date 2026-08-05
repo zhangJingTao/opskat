@@ -531,6 +531,60 @@ func collectK8sPolicies(ctx context.Context, asset *asset_entity.Asset) *asset_e
 	return merged
 }
 
+// collectRocketMQPolicies / collectElasticsearchPolicies 复用与 collectKafkaPolicies
+// 完全相同的合并形态——RocketMQPolicy / ElasticsearchPolicy 是 KafkaPolicy 类型别名，
+// 字段与内置组规则形状一致；只换 h.GetRocketMQPolicy / h.GetElasticsearchPolicy 与
+// Resolve*Groups 调用，分派逻辑保持单一形态。
+func collectRocketMQPolicies(ctx context.Context, asset *asset_entity.Asset) *asset_entity.RocketMQPolicy {
+	holders := policyHoldersForAsset(ctx, asset)
+	policies := collectPoliciesFromChain(holders, func(h policyent.Holder) (*asset_entity.RocketMQPolicy, error) {
+		return h.GetRocketMQPolicy()
+	})
+	if len(policies) == 0 {
+		return nil
+	}
+	for _, p := range policies {
+		if len(p.Groups) > 0 {
+			grpAllow, grpDeny := policy.ResolveRocketMQGroups(ctx, p.Groups)
+			p.AllowList = append(p.AllowList, grpAllow...)
+			p.DenyList = append(p.DenyList, grpDeny...)
+		}
+	}
+	merged := &asset_entity.RocketMQPolicy{}
+	for _, p := range policies {
+		if len(merged.AllowList) == 0 && len(p.AllowList) > 0 {
+			merged.AllowList = p.AllowList
+		}
+		merged.DenyList = policy.AppendUnique(merged.DenyList, p.DenyList...)
+	}
+	return merged
+}
+
+func collectElasticsearchPolicies(ctx context.Context, asset *asset_entity.Asset) *asset_entity.ElasticsearchPolicy {
+	holders := policyHoldersForAsset(ctx, asset)
+	policies := collectPoliciesFromChain(holders, func(h policyent.Holder) (*asset_entity.ElasticsearchPolicy, error) {
+		return h.GetElasticsearchPolicy()
+	})
+	if len(policies) == 0 {
+		return nil
+	}
+	for _, p := range policies {
+		if len(p.Groups) > 0 {
+			grpAllow, grpDeny := policy.ResolveElasticsearchGroups(ctx, p.Groups)
+			p.AllowList = append(p.AllowList, grpAllow...)
+			p.DenyList = append(p.DenyList, grpDeny...)
+		}
+	}
+	merged := &asset_entity.ElasticsearchPolicy{}
+	for _, p := range policies {
+		if len(merged.AllowList) == 0 && len(p.AllowList) > 0 {
+			merged.AllowList = p.AllowList
+		}
+		merged.DenyList = policy.AppendUnique(merged.DenyList, p.DenyList...)
+	}
+	return merged
+}
+
 func collectDenyRules(policies []*asset_entity.CommandPolicy) []string {
 	rules := make([]string, 0, len(policies))
 	for _, p := range policies {

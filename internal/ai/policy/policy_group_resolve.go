@@ -134,6 +134,49 @@ func ResolveKafkaGroups(ctx context.Context, groupIDs []string) (allow, deny []s
 	return
 }
 
+// ResolveRocketMQGroups 解析引用的 RocketMQ 权限组。RocketMQPolicy = KafkaPolicy，
+// 所以用 KafkaPolicy unmarshal、与 ResolveKafkaGroups 形状一致——不同之处只在
+// PolicyType 过滤（PolicyTypeRocketMQ 而非 PolicyTypeKafka）。
+func ResolveRocketMQGroups(ctx context.Context, groupIDs []string) (allow, deny []string) {
+	if len(groupIDs) == 0 {
+		return
+	}
+	for _, pg := range fetchPolicyGroups(ctx, groupIDs) {
+		if pg.PolicyType != policy_group_entity.PolicyTypeRocketMQ {
+			continue
+		}
+		var p policy.KafkaPolicy
+		if err := json.Unmarshal([]byte(pg.Policy), &p); err != nil {
+			logger.Default().Warn("unmarshal policy group rocketmq policy", zap.String("id", pg.BuiltinID), zap.Error(err))
+			continue
+		}
+		allow = append(allow, p.AllowList...)
+		deny = append(deny, p.DenyList...)
+	}
+	return
+}
+
+// ResolveElasticsearchGroups 解析引用的 Elasticsearch 权限组。同 RocketMQ：
+// ElasticsearchPolicy = KafkaPolicy，仅 PolicyType 不同。
+func ResolveElasticsearchGroups(ctx context.Context, groupIDs []string) (allow, deny []string) {
+	if len(groupIDs) == 0 {
+		return
+	}
+	for _, pg := range fetchPolicyGroups(ctx, groupIDs) {
+		if pg.PolicyType != policy_group_entity.PolicyTypeElasticsearch {
+			continue
+		}
+		var p policy.KafkaPolicy
+		if err := json.Unmarshal([]byte(pg.Policy), &p); err != nil {
+			logger.Default().Warn("unmarshal policy group elasticsearch policy", zap.String("id", pg.BuiltinID), zap.Error(err))
+			continue
+		}
+		allow = append(allow, p.AllowList...)
+		deny = append(deny, p.DenyList...)
+	}
+	return
+}
+
 // fetchPolicyGroups 按 ID 列表获取权限组（内置组从代码，用户组从 DB）
 func fetchPolicyGroups(ctx context.Context, ids []string) []*policy_group_entity.PolicyGroup {
 	var result []*policy_group_entity.PolicyGroup

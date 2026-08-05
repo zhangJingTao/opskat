@@ -115,6 +115,8 @@ type Holder interface {
 	GetKafkaPolicy() (*KafkaPolicy, error)
 	GetK8sPolicy() (*K8sPolicy, error)
 	GetEtcdPolicy() (*EtcdPolicy, error)
+	GetRocketMQPolicy() (*RocketMQPolicy, error)
+	GetElasticsearchPolicy() (*ElasticsearchPolicy, error)
 }
 
 // DefaultRedisPolicy 返回默认 Redis 权限策略（引用内置权限组）
@@ -131,6 +133,26 @@ type EtcdPolicy = RedisPolicy
 func DefaultEtcdPolicy() *EtcdPolicy {
 	return &EtcdPolicy{
 		Groups: []string{BuiltinEtcdReadOnly, BuiltinEtcdDangerousDeny},
+	}
+}
+
+// RocketMQPolicy RocketMQ 权限策略（与 Kafka 同构：<action> <resource> 两段式）
+type RocketMQPolicy = KafkaPolicy
+
+// DefaultRocketMQPolicy 返回默认 RocketMQ 权限策略（引用内置权限组）
+func DefaultRocketMQPolicy() *RocketMQPolicy {
+	return &RocketMQPolicy{
+		Groups: []string{BuiltinRocketMQReadOnly, BuiltinRocketMQDangerousDeny},
+	}
+}
+
+// ElasticsearchPolicy Elasticsearch 权限策略（与 Kafka 同构：<action> <resource>）
+type ElasticsearchPolicy = KafkaPolicy
+
+// DefaultElasticsearchPolicy 返回默认 Elasticsearch 权限策略（引用内置权限组）
+func DefaultElasticsearchPolicy() *ElasticsearchPolicy {
+	return &ElasticsearchPolicy{
+		Groups: []string{BuiltinElasticsearchReadOnly, BuiltinElasticsearchDangerousDeny},
 	}
 }
 
@@ -163,6 +185,15 @@ const (
 	BuiltinKafkaMessageWriteDeny = "builtin:kafka-message-write-deny"
 	BuiltinEtcdReadOnly          = "builtin:etcd-readonly"
 	BuiltinEtcdDangerousDeny     = "builtin:etcd-dangerous-deny"
+
+	BuiltinRocketMQReadOnly       = "builtin:rocketmq-readonly"
+	BuiltinRocketMQOperator       = "builtin:rocketmq-operator"
+	BuiltinRocketMQMessageWriteDeny = "builtin:rocketmq-message-write-deny"
+	BuiltinRocketMQDangerousDeny  = "builtin:rocketmq-dangerous-deny"
+
+	BuiltinElasticsearchReadOnly       = "builtin:elasticsearch-readonly"
+	BuiltinElasticsearchOperator       = "builtin:elasticsearch-operator"
+	BuiltinElasticsearchDangerousDeny  = "builtin:elasticsearch-dangerous-deny"
 
 	// BuiltinPrefix 内置权限组 ID 前缀
 	BuiltinPrefix = "builtin:"

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/opskat/opskat/internal/app/ai"
+	"github.com/opskat/opskat/internal/app/elasticsearch"
 	"github.com/opskat/opskat/internal/app/etcd"
 	"github.com/opskat/opskat/internal/app/extension"
 	"github.com/opskat/opskat/internal/app/external_edit"
@@ -24,6 +25,7 @@ import (
 	"github.com/opskat/opskat/internal/app/query"
 	"github.com/opskat/opskat/internal/app/rdp"
 	"github.com/opskat/opskat/internal/app/redis"
+	"github.com/opskat/opskat/internal/app/rocketmq"
 	"github.com/opskat/opskat/internal/app/serial"
 	"github.com/opskat/opskat/internal/app/ssh"
 	"github.com/opskat/opskat/internal/app/sshadapt"
@@ -188,6 +190,8 @@ func main() {
 	etcdB := etcd.New(appCtx, sys, pool)
 	ossB := oss.New(appCtx, sys)
 	kafkaB := kafka.New(appCtx, sys, pool)
+	rocketmqB := rocketmq.New(appCtx, sys, pool)
+	elasticB := elasticsearch.New(appCtx, sys, pool)
 	k8sB := k8s.New(appCtx, sys, pool)
 	serialB := serial.New(appCtx, sys, serialMgr)
 	localB := local.New(appCtx, sys, localMgr)
@@ -214,10 +218,12 @@ func main() {
 
 	// 3. 注入跨 binder 依赖
 	aiB.SetKafkaService(kafkaB.Service())
+	aiB.SetRocketMQService(rocketmqB.Service())
+	aiB.SetElasticsearchService(elasticB.Service())
 	aiB.SetSerialManager(serialMgr)
 	aiB.SetWindowActivator(sys)
 
-	binders := []Lifecycle{sys, sshB, queryB, redisB, rdpB, etcdB, kafkaB, k8sB, serialB, localB, vncB, aiB, opsctlB, extB, extEditB, ossB}
+	binders := []Lifecycle{sys, sshB, queryB, redisB, rdpB, etcdB, kafkaB, rocketmqB, elasticB, k8sB, serialB, localB, vncB, aiB, opsctlB, extB, extEditB, ossB}
 
 	appOptions := &options.App{
 		Title:     "OpsKat",
@@ -258,7 +264,7 @@ func main() {
 			pool.Close()
 		},
 		Bind: []interface{}{
-			sys, sshB, queryB, redisB, rdpB, etcdB, kafkaB, k8sB, serialB, localB, vncB, aiB, opsctlB, extB, extEditB, ossB,
+			sys, sshB, queryB, redisB, rdpB, etcdB, kafkaB, rocketmqB, elasticB, k8sB, serialB, localB, vncB, aiB, opsctlB, extB, extEditB, ossB,
 		},
 		DragAndDrop: &options.DragAndDrop{
 			EnableFileDrop:     true,

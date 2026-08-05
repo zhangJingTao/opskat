@@ -5,13 +5,15 @@ import "sync"
 // PolicyKind* 是 policy 逻辑的规范化种类词表,是资产轴与 policy 轴的唯一映射目标。
 // ai/policy.PolicyKind* 与 policy_group_entity.PolicyType* alias 到这里。
 const (
-	PolicyKindCommand = "command"
-	PolicyKindQuery   = "query"
-	PolicyKindRedis   = "redis"
-	PolicyKindMongo   = "mongo"
-	PolicyKindKafka   = "kafka"
-	PolicyKindK8s     = "k8s"
-	PolicyKindEtcd    = "etcd"
+	PolicyKindCommand      = "command"
+	PolicyKindQuery        = "query"
+	PolicyKindRedis        = "redis"
+	PolicyKindMongo        = "mongo"
+	PolicyKindKafka        = "kafka"
+	PolicyKindK8s          = "k8s"
+	PolicyKindEtcd         = "etcd"
+	PolicyKindRocketMQ     = "rocketmq"
+	PolicyKindElasticsearch = "elasticsearch"
 )
 
 // assetKindRegistry 资产类型 → 规范 policyKind。由 assettype.Register 在 handler 注册时
@@ -87,4 +89,6 @@ func init() {
 	RegisterDefaultPolicy("mongodb", func() any { return DefaultMongoPolicy() })
 	RegisterDefaultPolicy("kafka", func() any { return DefaultKafkaPolicy() })
 	RegisterDefaultPolicy("k8s", func() any { return DefaultK8sPolicy() })
+	RegisterDefaultPolicy("rocketmq", func() any { return DefaultRocketMQPolicy() })
+	RegisterDefaultPolicy("elasticsearch", func() any { return DefaultElasticsearchPolicy() })
 }

@@ -20,6 +20,8 @@ describe("getAssetTypeOptions", () => {
       "redis",
       "mongodb",
       "kafka",
+      "rocketmq",
+      "elasticsearch",
       "k8s",
       "serial",
       "local",
@@ -133,6 +135,8 @@ describe("category classification", () => {
       etcd: "databases",
       oss: "databases",
       kafka: "middleware",
+      rocketmq: "middleware",
+      elasticsearch: "middleware",
       k8s: "middleware",
     });
   });

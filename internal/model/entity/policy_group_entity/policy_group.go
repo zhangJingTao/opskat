@@ -12,12 +12,14 @@ import (
 
 // 策略类型常量
 const (
-	PolicyTypeCommand = policy.PolicyKindCommand
-	PolicyTypeQuery   = policy.PolicyKindQuery
-	PolicyTypeRedis   = policy.PolicyKindRedis
-	PolicyTypeMongo   = policy.PolicyKindMongo
-	PolicyTypeKafka   = policy.PolicyKindKafka
-	PolicyTypeEtcd    = policy.PolicyKindEtcd
+	PolicyTypeCommand      = policy.PolicyKindCommand
+	PolicyTypeQuery        = policy.PolicyKindQuery
+	PolicyTypeRedis        = policy.PolicyKindRedis
+	PolicyTypeMongo        = policy.PolicyKindMongo
+	PolicyTypeKafka        = policy.PolicyKindKafka
+	PolicyTypeEtcd         = policy.PolicyKindEtcd
+	PolicyTypeRocketMQ     = policy.PolicyKindRocketMQ
+	PolicyTypeElasticsearch = policy.PolicyKindElasticsearch
 )
 
 // PolicyGroup 权限组实体（数据库）
@@ -452,6 +454,142 @@ func init() {
 					"compact *",
 					"alarm disarm *",
 					"snapshot save *",
+				},
+			}),
+		},
+	)
+	registerBuiltinGroups(PolicyTypeRocketMQ,
+		&PolicyGroup{
+			BuiltinID:   policy.BuiltinRocketMQReadOnly,
+			Name:        "RocketMQ Read-Only",
+			Description: "Allow RocketMQ cluster, broker, topic, queue, and consumer group metadata reads",
+			PolicyType:  PolicyTypeRocketMQ,
+			// 与 CanonicalizeRocketMQCommand 实际产出的 "<action> <resource>" 严格对齐。
+			// RocketMQ Go SDK v2.1.2 admin 只导出 5 个接口(CreateTopic/DeleteTopic/
+			// GetAllSubscriptionGroup/FetchAllTopicList/FetchPublishMessageQueues),
+			// 所以"topic.config.write / topic.perm.write / consumer_group.offset.write /
+			// consumer_group.create"在 SDK 里压根没有对应动作,放进 builtin 只会成为
+			// 永远无法被 canonicalizer 触发的死规则,误导"勾了 operator 就能写配置"。
+			Policy: mustMarshal(&policy.RocketMQPolicy{
+				AllowList: []string{
+					"cluster.read *",
+					"broker.read *",
+					"topic.list *",
+					"topic.read *",
+					"queue.read *",
+					"message.read *",
+					"consumer_group.list *",
+					"consumer_group.read *",
+				},
+			}),
+		},
+		&PolicyGroup{
+			BuiltinID:   policy.BuiltinRocketMQOperator,
+			Name:        "RocketMQ Operator",
+			Description: "Allow RocketMQ topic and message administration (limited by SDK 2.1.2 admin surface)",
+			PolicyType:  PolicyTypeRocketMQ,
+			// SDK 只允许 CreateTopic / DeleteTopic / Send / Pull 四种写入路径;
+			// topic config / perm / consumer group offset / consumer group create
+			// 都不是 admin 接口能改的——保留这些会变成 dead rule,被 policy_builtin
+			// consistency_test 拦下,因此从内置组移除。
+			Policy: mustMarshal(&policy.RocketMQPolicy{
+				AllowList: []string{
+					"topic.create *",
+					"message.write *",
+				},
+			}),
+		},
+		// message.write 是不可逆注入,刻意不进 DefaultRocketMQPolicy —— 默认 DenyList 是不可覆盖地板,
+		// 把 message.write 压进去会让 BuiltinRocketMQOperator 的 allow 永久失效。需要收紧的用户勾选本组。
+		&PolicyGroup{
+			BuiltinID:   policy.BuiltinRocketMQMessageWriteDeny,
+			Name:        "RocketMQ Message Write Deny",
+			Description: "Deny producing messages to RocketMQ topics",
+			PolicyType:  PolicyTypeRocketMQ,
+			Policy: mustMarshal(&policy.RocketMQPolicy{
+				DenyList: []string{
+					"message.write *",
+				},
+			}),
+		},
+		&PolicyGroup{
+			BuiltinID:   policy.BuiltinRocketMQDangerousDeny,
+			Name:        "RocketMQ Dangerous Deny",
+			Description: "Deny destructive RocketMQ topic operations (limited by SDK 2.1.2 admin surface)",
+			PolicyType:  PolicyTypeRocketMQ,
+			// SDK 不支持 topic config / perm / consumer group offset / consumer group
+			// create / ACL 写入,这些动作在 canonicalizer 里压根不存在——保留它们只会
+			// 让 builtin 看起来"很全",实际全是 unreachable,被 policy_builtin
+			// consistency_test fail。因此从内置组里清掉。
+			Policy: mustMarshal(&policy.RocketMQPolicy{
+				DenyList: []string{
+					"topic.delete *",
+				},
+			}),
+		},
+	)
+	registerBuiltinGroups(PolicyTypeElasticsearch,
+		&PolicyGroup{
+			BuiltinID:   policy.BuiltinElasticsearchReadOnly,
+			Name:        "Elasticsearch Read-Only",
+			Description: "Allow Elasticsearch cluster, index, document, alias, and snapshot reads",
+			PolicyType:  PolicyTypeElasticsearch,
+			// 与 CanonicalizeElasticsearchCommand 实际产出的 "<action> <resource>"
+			// 严格对齐:catalog 上 "document search" 被规范化为 "document.read <index>",
+			// 旧的 "document.search *"/"document.get *" 因无对应动作而永不命中,等于
+			// 在所有新建资产上默认拒绝 search,会误导用户认为"勾了 read-only 也搜不了"。
+			Policy: mustMarshal(&policy.ElasticsearchPolicy{
+				AllowList: []string{
+					"cluster.read *",
+					"index.list *",
+					"index.read *",
+					"index.alias.read *",
+					"document.read *",
+					"snapshot.read *",
+				},
+			}),
+		},
+		&PolicyGroup{
+			BuiltinID:   policy.BuiltinElasticsearchOperator,
+			Name:        "Elasticsearch Operator",
+			Description: "Allow Elasticsearch index, document, and alias administration (limited by AI exec surface)",
+			PolicyType:  PolicyTypeElasticsearch,
+			// canonicalizer 对 document 操作只产出 "document.read" / "document.write"
+			// ("document search" / "document index" / "document update" / "document delete"
+			// 都被规范化为上面两动作之一)。所以这里只允许 document.write —— 一旦
+			// DangerousDeny 解除,operator 才能写入文档;旧的 document.update/delete 是
+			// 死规则。
+			//
+			// 写入侧 AI exec 暂不暴露 index.config.write / index.alias.write(PutSettings、
+			// PutMapping、PutAlias 的 admin handler 未实现),所以这两条不在 operator 里;
+			// 若未来补齐服务层,记得同时把 canonicalizer 动词补上,避免 dead rule 复活。
+			Policy: mustMarshal(&policy.ElasticsearchPolicy{
+				AllowList: []string{
+					"index.create *",
+					"index.refresh *",
+					"index.alias.delete *",
+					"document.write *",
+				},
+			}),
+		},
+		&PolicyGroup{
+			BuiltinID:   policy.BuiltinElasticsearchDangerousDeny,
+			Name:        "Elasticsearch Dangerous Deny",
+			Description: "Deny destructive and high-risk Elasticsearch operations (limited by AI exec surface)",
+			PolicyType:  PolicyTypeElasticsearch,
+			// document.write 在 deny 列表里意味着"即使用户勾了 operator,索引/写入
+			// 文档也会被拒绝",这是不可覆盖的地板——刻意如此,任何希望放开写权限的
+			// 用户必须显式取消勾选 DangerousDeny。document.delete 在 canonicalizer
+			// 里不存在,旧版的死规则被移除。
+			//
+			// index.config.write / snapshot.delete 也是无 AI exec 落点的死规则——
+			// canonicalizer 不会输出它们,这里把它们也清掉,避免 builtin 看起来"很全"
+			// 实际全是 unreachable、被 policy_builtin_consistency_test fail。
+			Policy: mustMarshal(&policy.ElasticsearchPolicy{
+				DenyList: []string{
+					"index.delete *",
+					"index.alias.delete *",
+					"document.write *",
 				},
 			}),
 		},

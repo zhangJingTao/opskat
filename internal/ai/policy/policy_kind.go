@@ -14,13 +14,15 @@ import (
 // 规范词表定义在最底层的 entity/policy(PolicyKind*),这里 alias 复用;资产类型 / 前端
 // policyType 经 ResolvePolicyKind(查 entity/policy 的 asset-kind 注册表)映射到它。
 const (
-	PolicyKindCommand = policyent.PolicyKindCommand
-	PolicyKindQuery   = policyent.PolicyKindQuery
-	PolicyKindRedis   = policyent.PolicyKindRedis
-	PolicyKindMongo   = policyent.PolicyKindMongo
-	PolicyKindKafka   = policyent.PolicyKindKafka
-	PolicyKindK8s     = policyent.PolicyKindK8s
-	PolicyKindEtcd    = policyent.PolicyKindEtcd
+	PolicyKindCommand      = policyent.PolicyKindCommand
+	PolicyKindQuery        = policyent.PolicyKindQuery
+	PolicyKindRedis        = policyent.PolicyKindRedis
+	PolicyKindMongo        = policyent.PolicyKindMongo
+	PolicyKindKafka        = policyent.PolicyKindKafka
+	PolicyKindK8s          = policyent.PolicyKindK8s
+	PolicyKindEtcd         = policyent.PolicyKindEtcd
+	PolicyKindRocketMQ     = policyent.PolicyKindRocketMQ
+	PolicyKindElasticsearch = policyent.PolicyKindElasticsearch
 )
 
 // policyKindHandler 每个 policyKind 的测试/解码处理器。
@@ -113,6 +115,28 @@ func init() {
 		test: func(ctx context.Context, current any, groups []*group_entity.Group, command string) PolicyTestOutput {
 			kp, _ := current.(*asset_entity.KafkaPolicy)
 			return testKafkaPolicy(ctx, kp, groups, command)
+		},
+	})
+	registerPolicyKind(PolicyKindRocketMQ, policyKindHandler{
+		decode: func(raw []byte) (any, error) {
+			var p asset_entity.RocketMQPolicy
+			err := json.Unmarshal(raw, &p)
+			return &p, err
+		},
+		test: func(ctx context.Context, current any, groups []*group_entity.Group, command string) PolicyTestOutput {
+			rp, _ := current.(*asset_entity.RocketMQPolicy)
+			return testRocketMQPolicy(ctx, rp, groups, command)
+		},
+	})
+	registerPolicyKind(PolicyKindElasticsearch, policyKindHandler{
+		decode: func(raw []byte) (any, error) {
+			var p asset_entity.ElasticsearchPolicy
+			err := json.Unmarshal(raw, &p)
+			return &p, err
+		},
+		test: func(ctx context.Context, current any, groups []*group_entity.Group, command string) PolicyTestOutput {
+			ep, _ := current.(*asset_entity.ElasticsearchPolicy)
+			return testElasticsearchPolicy(ctx, ep, groups, command)
 		},
 	})
 }

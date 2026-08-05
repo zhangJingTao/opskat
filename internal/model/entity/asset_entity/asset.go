@@ -27,6 +27,8 @@ const (
 	AssetTypeVNC      = "vnc"
 	AssetTypeRDP      = "rdp"
 	AssetTypeOSS      = "oss"
+	AssetTypeRocketMQ     = "rocketmq"
+	AssetTypeElasticsearch = "elasticsearch"
 )
 
 // DatabaseDriver 数据库驱动类型
@@ -420,6 +422,18 @@ type KafkaPolicy = policy.KafkaPolicy
 
 // DefaultKafkaPolicy 返回默认 Kafka 权限策略
 var DefaultKafkaPolicy = policy.DefaultKafkaPolicy
+
+// RocketMQPolicy RocketMQ 权限策略（类型别名，定义在 policy 包）
+type RocketMQPolicy = policy.RocketMQPolicy
+
+// DefaultRocketMQPolicy 返回默认 RocketMQ 权限策略
+var DefaultRocketMQPolicy = policy.DefaultRocketMQPolicy
+
+// ElasticsearchPolicy Elasticsearch 权限策略（类型别名，定义在 policy 包）
+type ElasticsearchPolicy = policy.ElasticsearchPolicy
+
+// DefaultElasticsearchPolicy 返回默认 Elasticsearch 权限策略
+var DefaultElasticsearchPolicy = policy.DefaultElasticsearchPolicy
 
 // K8sPolicy K8S 权限策略（类型别名，定义在 policy 包）
 type K8sPolicy = policy.K8sPolicy
@@ -846,6 +860,10 @@ func (a *Asset) Validate() error {
 		return a.validateVNC()
 	case AssetTypeRDP:
 		return a.validateRDP()
+	case AssetTypeRocketMQ:
+		return a.validateRocketMQ()
+	case AssetTypeElasticsearch:
+		return a.validateElasticsearch()
 	default:
 		// 扩展资产类型由扩展自行校验
 		return nil
@@ -1226,6 +1244,10 @@ func (a *Asset) CanConnect() bool {
 			return false
 		}
 		return cfg.Host != "" && cfg.Port > 0 && cfg.Username != ""
+	case AssetTypeRocketMQ:
+		return a.rocketMQCanConnect()
+	case AssetTypeElasticsearch:
+		return a.elasticsearchCanConnect()
 	}
 	return false
 }

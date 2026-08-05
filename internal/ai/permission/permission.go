@@ -24,6 +24,7 @@ const GrantToolCp = "cp"
 // CheckPermission 统一权限检查（策略 + DB Grant 匹配）。
 // 不包含用户确认逻辑 — aictx.NeedConfirm 时由调用方处理。
 // assetType: "ssh" | "serial" | "database" | "redis" | "mongodb" | "kafka" | "k8s" |
+// "rocketmq" | "elasticsearch" |
 // "exec"（exec 等同于 ssh）| "sql"（sql 等同于 database）| "mongo"（mongo 等同于 mongodb）
 func CheckPermission(ctx context.Context, assetType string, assetID int64, command string) aictx.CheckResult {
 	handler, ok := permissionTypeFor(assetType)
@@ -330,6 +331,77 @@ func checkKafkaPermission(ctx context.Context, assetID int64, command string) ai
 
 	// aictx.NeedConfirm：收集允许的 Kafka action/resource 规则作为提示
 	merged := policy.EffectiveKafkaPolicy(ctx, mergedPolicy)
+	if len(merged.AllowList) > 0 {
+		result.HintRules = merged.AllowList
+	}
+	return result
+}
+
+// --- RocketMQ ---
+//
+// 形态与 checkKafkaPermission 完全相同：RocketMQPolicy = KafkaPolicy，规则形态也是
+// "<action> <resource>"。DB Grant 匹配走 MatchRocketMQRule（又走 MatchKafkaRule）；
+// 不同的只是 collect*Policies 与 Effective*Policy——只换这个而共用其余部分，理由与
+// RocketMQ matcher / EffectiveRocketMQPolicy 的注释一致：默认 DenyList 是一道不可
+// 覆盖的地板，三处独立展开任一处跑错就会让默认 deny 静默失效。
+
+func checkRocketMQPermission(ctx context.Context, assetID int64, command string) aictx.CheckResult {
+	groupResult := policy.CheckGroupGenericPolicy(ctx, assetID, []string{command}, policy.MatchCommandRule)
+	if groupResult.Decision == aictx.Deny {
+		return groupResult
+	}
+
+	asset := resolveAssetForPolicy(ctx, assetID)
+	mergedPolicy := collectRocketMQPolicies(ctx, asset)
+	result := policy.CheckRocketMQPolicy(ctx, mergedPolicy, command)
+
+	if result.Decision == aictx.NeedConfirm && groupResult.Decision == aictx.Allow {
+		return groupResult
+	}
+
+	if result.Decision != aictx.NeedConfirm {
+		return result
+	}
+
+	if grantResult := matchGrantForAssetWith(ctx, assetID, command, "rocketmq", policy.MatchRocketMQRule); grantResult != nil {
+		return *grantResult
+	}
+
+	merged := policy.EffectiveRocketMQPolicy(ctx, mergedPolicy)
+	if len(merged.AllowList) > 0 {
+		result.HintRules = merged.AllowList
+	}
+	return result
+}
+
+// --- Elasticsearch ---
+//
+// 同 RocketMQ：ElasticsearchPolicy = KafkaPolicy，共用 MatchKafkaRule 的两段式匹配
+// 与 Effective*Policy 展开。
+
+func checkElasticsearchPermission(ctx context.Context, assetID int64, command string) aictx.CheckResult {
+	groupResult := policy.CheckGroupGenericPolicy(ctx, assetID, []string{command}, policy.MatchCommandRule)
+	if groupResult.Decision == aictx.Deny {
+		return groupResult
+	}
+
+	asset := resolveAssetForPolicy(ctx, assetID)
+	mergedPolicy := collectElasticsearchPolicies(ctx, asset)
+	result := policy.CheckElasticsearchPolicy(ctx, mergedPolicy, command)
+
+	if result.Decision == aictx.NeedConfirm && groupResult.Decision == aictx.Allow {
+		return groupResult
+	}
+
+	if result.Decision != aictx.NeedConfirm {
+		return result
+	}
+
+	if grantResult := matchGrantForAssetWith(ctx, assetID, command, "elasticsearch", policy.MatchRocketMQRule); grantResult != nil {
+		return *grantResult
+	}
+
+	merged := policy.EffectiveElasticsearchPolicy(ctx, mergedPolicy)
 	if len(merged.AllowList) > 0 {
 		result.HintRules = merged.AllowList
 	}

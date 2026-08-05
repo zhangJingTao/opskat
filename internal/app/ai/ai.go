@@ -11,8 +11,10 @@ import (
 	"github.com/opskat/opskat/internal/ai/permission"
 	"github.com/opskat/opskat/internal/ai/runner"
 	"github.com/opskat/opskat/internal/ai/tool"
+	"github.com/opskat/opskat/internal/service/elasticsearch_svc"
 	"github.com/opskat/opskat/internal/service/extension_svc"
 	"github.com/opskat/opskat/internal/service/kafka_svc"
+	"github.com/opskat/opskat/internal/service/rocketmq_svc"
 	"github.com/opskat/opskat/internal/service/serial_svc"
 	"github.com/opskat/opskat/internal/sshpool"
 )
@@ -30,10 +32,12 @@ type AI struct {
 	pool   *sshpool.Pool
 
 	// 跨 binder 共享的下层服务（main.go 注入；可能为 nil）。
-	kafkaSvc  *kafka_svc.Service
-	serialMgr *serial_svc.Manager
-	extSvc    *extension_svc.Service
-	window    WindowActivator
+	kafkaSvc         *kafka_svc.Service
+	rocketmqSvc      *rocketmq_svc.Service
+	elasticsearchSvc *elasticsearch_svc.Service
+	serialMgr        *serial_svc.Manager
+	extSvc           *extension_svc.Service
+	window           WindowActivator
 
 	systemCfg     *runner.SystemConfig
 	policyChecker *permission.CommandPolicyChecker
@@ -67,6 +71,12 @@ type pendingAIApproval struct {
 
 // SetKafkaService 由 main.go 注入：AI tool 在 chat ctx 中通过 helper.WithKafkaService 暴露给 handler。
 func (a *AI) SetKafkaService(svc *kafka_svc.Service) { a.kafkaSvc = svc }
+
+// SetRocketMQService 由 main.go 注入：AI tool 在 chat ctx 中通过 helper.WithRocketMQService 暴露给 handler。
+func (a *AI) SetRocketMQService(svc *rocketmq_svc.Service) { a.rocketmqSvc = svc }
+
+// SetElasticsearchService 由 main.go 注入：AI tool 在 chat ctx 中通过 helper.WithElasticsearchService 暴露给 handler。
+func (a *AI) SetElasticsearchService(svc *elasticsearch_svc.Service) { a.elasticsearchSvc = svc }
 
 // SetSerialManager 同上。
 func (a *AI) SetSerialManager(mgr *serial_svc.Manager) { a.serialMgr = mgr }

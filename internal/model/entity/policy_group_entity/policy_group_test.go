@@ -171,8 +171,8 @@ func TestBuiltinGroups(t *testing.T) {
 		groups := BuiltinGroups()
 		counts := countBuiltinGroupsByPolicyType(groups)
 
-		convey.Convey("共返回22个内置组", func() {
-			assert.Len(t, groups, 22)
+		convey.Convey("共返回29个内置组", func() {
+			assert.Len(t, groups, 29)
 		})
 
 		convey.Convey("所有内置组ID均以builtin:开头", func() {
@@ -206,6 +206,21 @@ func TestBuiltinGroups(t *testing.T) {
 
 		convey.Convey("etcd类型内置组有2个", func() {
 			assert.Equal(t, 2, counts[PolicyTypeEtcd])
+		})
+
+		convey.Convey("rocketmq类型内置组有4个", func() {
+			assert.Equal(t, 4, counts[PolicyTypeRocketMQ])
+			assert.NotNil(t, FindBuiltin(policy.BuiltinRocketMQReadOnly))
+			assert.NotNil(t, FindBuiltin(policy.BuiltinRocketMQOperator))
+			assert.NotNil(t, FindBuiltin(policy.BuiltinRocketMQMessageWriteDeny))
+			assert.NotNil(t, FindBuiltin(policy.BuiltinRocketMQDangerousDeny))
+		})
+
+		convey.Convey("elasticsearch类型内置组有3个", func() {
+			assert.Equal(t, 3, counts[PolicyTypeElasticsearch])
+			assert.NotNil(t, FindBuiltin(policy.BuiltinElasticsearchReadOnly))
+			assert.NotNil(t, FindBuiltin(policy.BuiltinElasticsearchOperator))
+			assert.NotNil(t, FindBuiltin(policy.BuiltinElasticsearchDangerousDeny))
 		})
 	})
 }

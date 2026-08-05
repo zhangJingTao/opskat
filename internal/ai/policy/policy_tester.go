@@ -388,6 +388,62 @@ func testKafkaPolicy(ctx context.Context, current *asset_entity.KafkaPolicy, gro
 	return PolicyTestOutput{Decision: aictx.Allow}
 }
 
+// --- RocketMQ ---
+
+func testRocketMQPolicy(ctx context.Context, current *asset_entity.RocketMQPolicy, groups []*group_entity.Group, command string) PolicyTestOutput {
+	groupDeny, groupAllow := collectGroupGenericRules(ctx, groups)
+	if out := checkGenericDeny(groupDeny, command, MatchCommandRule); out != nil {
+		out.Message = PolicyFmt(ctx, "RocketMQ operation denied by group policy: %s", "RocketMQ 操作被组策略禁止: %s", command)
+		return *out
+	}
+
+	merged := mergeRocketMQPoliciesForTest(ctx, current, groups)
+	result := checkKafkaPolicyRules(ctx, EffectiveRocketMQPolicy(ctx, merged), command)
+	if result.Decision == aictx.Deny {
+		return PolicyTestOutput{
+			Decision:       aictx.Deny,
+			MatchedPattern: result.MatchedPattern,
+			Message:        result.Message,
+		}
+	}
+
+	if result.Decision == aictx.NeedConfirm {
+		if out := checkGenericAllow(groupAllow, command, MatchCommandRule); out != nil {
+			return *out
+		}
+		return PolicyTestOutput{Decision: aictx.NeedConfirm}
+	}
+	return PolicyTestOutput{Decision: aictx.Allow}
+}
+
+// --- Elasticsearch ---
+
+func testElasticsearchPolicy(ctx context.Context, current *asset_entity.ElasticsearchPolicy, groups []*group_entity.Group, command string) PolicyTestOutput {
+	groupDeny, groupAllow := collectGroupGenericRules(ctx, groups)
+	if out := checkGenericDeny(groupDeny, command, MatchCommandRule); out != nil {
+		out.Message = PolicyFmt(ctx, "Elasticsearch operation denied by group policy: %s", "Elasticsearch 操作被组策略禁止: %s", command)
+		return *out
+	}
+
+	merged := mergeElasticsearchPoliciesForTest(ctx, current, groups)
+	result := checkKafkaPolicyRules(ctx, EffectiveElasticsearchPolicy(ctx, merged), command)
+	if result.Decision == aictx.Deny {
+		return PolicyTestOutput{
+			Decision:       aictx.Deny,
+			MatchedPattern: result.MatchedPattern,
+			Message:        result.Message,
+		}
+	}
+
+	if result.Decision == aictx.NeedConfirm {
+		if out := checkGenericAllow(groupAllow, command, MatchCommandRule); out != nil {
+			return *out
+		}
+		return PolicyTestOutput{Decision: aictx.NeedConfirm}
+	}
+	return PolicyTestOutput{Decision: aictx.Allow}
+}
+
 // --- K8S ---
 
 func testK8sPolicy(ctx context.Context, current *asset_entity.K8sPolicy, groups []*group_entity.Group, command string) PolicyTestOutput {
@@ -592,6 +648,55 @@ func mergeKafkaPoliciesForTest(ctx context.Context, current *asset_entity.KafkaP
 	merged := &asset_entity.KafkaPolicy{}
 	for _, p := range policies {
 		expanded := expandKafkaPolicy(ctx, p)
+		if len(merged.AllowList) == 0 && len(expanded.AllowList) > 0 {
+			merged.AllowList = AppendUnique(merged.AllowList, expanded.AllowList...)
+		}
+		merged.DenyList = AppendUnique(merged.DenyList, expanded.DenyList...)
+	}
+	return merged
+}
+
+// mergeRocketMQPoliciesForTest / mergeElasticsearchPoliciesForTest 复用与 Kafka 相同的
+// 合并形态：RocketMQPolicy / ElasticsearchPolicy 是 KafkaPolicy 的类型别名，shape
+// 一致；不同之处只在 GetRocketMQPolicy / GetElasticsearchPolicy 与各自的 expand 函数。
+func mergeRocketMQPoliciesForTest(ctx context.Context, current *asset_entity.RocketMQPolicy, groups []*group_entity.Group) *asset_entity.RocketMQPolicy {
+	var policies []*asset_entity.RocketMQPolicy
+	if current != nil {
+		policies = append(policies, current)
+	}
+	for _, g := range groups {
+		p, err := g.GetRocketMQPolicy()
+		if err == nil && p != nil {
+			policies = append(policies, p)
+		}
+	}
+
+	merged := &asset_entity.RocketMQPolicy{}
+	for _, p := range policies {
+		expanded := expandRocketMQPolicy(ctx, p)
+		if len(merged.AllowList) == 0 && len(expanded.AllowList) > 0 {
+			merged.AllowList = AppendUnique(merged.AllowList, expanded.AllowList...)
+		}
+		merged.DenyList = AppendUnique(merged.DenyList, expanded.DenyList...)
+	}
+	return merged
+}
+
+func mergeElasticsearchPoliciesForTest(ctx context.Context, current *asset_entity.ElasticsearchPolicy, groups []*group_entity.Group) *asset_entity.ElasticsearchPolicy {
+	var policies []*asset_entity.ElasticsearchPolicy
+	if current != nil {
+		policies = append(policies, current)
+	}
+	for _, g := range groups {
+		p, err := g.GetElasticsearchPolicy()
+		if err == nil && p != nil {
+			policies = append(policies, p)
+		}
+	}
+
+	merged := &asset_entity.ElasticsearchPolicy{}
+	for _, p := range policies {
+		expanded := expandElasticsearchPolicy(ctx, p)
 		if len(merged.AllowList) == 0 && len(expanded.AllowList) > 0 {
 			merged.AllowList = AppendUnique(merged.AllowList, expanded.AllowList...)
 		}

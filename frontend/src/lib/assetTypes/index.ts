@@ -20,6 +20,8 @@ import "./database";
 import "./redis";
 import "./mongodb";
 import "./kafka";
+import "./rocketmq";
+import "./elasticsearch";
 import "./k8s";
 import "./serial";
 import "./local";

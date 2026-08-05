@@ -112,6 +112,8 @@ func setupOpsctlExecAssets(t *testing.T) *opsctlExecTestEnv {
 		{ID: 4, Name: "serial-1", Type: asset_entity.AssetTypeSerial},
 		{ID: 5, Name: "etcd-1", Type: asset_entity.AssetTypeEtcd},
 		{ID: 6, Name: "kafka-1", Type: asset_entity.AssetTypeKafka},
+		{ID: 7, Name: "rmq-1", Type: asset_entity.AssetTypeRocketMQ},
+		{ID: 8, Name: "es-1", Type: asset_entity.AssetTypeElasticsearch},
 	}
 	mockAsset.EXPECT().List(gomock.Any(), gomock.Any()).Return(assets, nil).AnyTimes()
 	// permission.CheckPermission (invoked from the real requireApproval, or from Step 3
@@ -425,6 +427,101 @@ func TestCmdExec_KafkaAllowedCommandClearsCanonicalPolicyCheck(t *testing.T) {
 	}
 
 	code := cmdExec(env.ctx, env.handlers, []string{"kafka-1", "--", "message produce orders"}, "")
+
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+	if env.handlerCalls["exec"] != 1 {
+		t.Errorf("unified exec handler ran %d times, want 1", env.handlerCalls["exec"])
+	}
+}
+
+// Mirror of the kafka deny-enforcement test: `topic delete orders` against a RocketMQ
+// asset must hit the canonical "topic.delete orders" deny rule from
+// builtin:rocketmq-dangerous-deny. If the canonicalization short-circuit at Stage 2 of
+// requireApproval didn't fire (or the canonicalizer is wrong), this command falls through
+// to NeedConfirm and the test would fail with a misleading socket error instead of a
+// real policy deny.
+func TestCmdExec_RocketMQDenyRuleEnforcedViaCanonicalCommand(t *testing.T) {
+	env := setupOpsctlExecAssets(t) // rmq-1; real requireApproval
+
+	var code int
+	stderr := captureStderr(t, func() {
+		code = cmdExec(env.ctx, env.handlers, []string{"rmq-1", "--", "topic delete orders"}, "")
+	})
+
+	if code == 0 {
+		t.Fatal("a rocketmq topic-delete command must be denied by the built-in dangerous-op policy")
+	}
+	if !strings.Contains(stderr, "denied by policy") {
+		t.Fatalf("expected a policy-deny error naming the reason, got stderr=%q", stderr)
+	}
+	if env.handlerCalls["exec"] != 0 {
+		t.Errorf("the unified handler must never run for a denied command (%d calls)", env.handlerCalls["exec"])
+	}
+}
+
+// Mirror for Elasticsearch: `index delete orders` must hit the canonical
+// "index.delete orders" deny rule from builtin:elasticsearch-dangerous-deny.
+func TestCmdExec_ElasticsearchDenyRuleEnforcedViaCanonicalCommand(t *testing.T) {
+	env := setupOpsctlExecAssets(t) // es-1; real requireApproval
+
+	var code int
+	stderr := captureStderr(t, func() {
+		code = cmdExec(env.ctx, env.handlers, []string{"es-1", "--", "index delete orders"}, "")
+	})
+
+	if code == 0 {
+		t.Fatal("an elasticsearch index-delete command must be denied by the built-in dangerous-op policy")
+	}
+	if !strings.Contains(stderr, "denied by policy") {
+		t.Fatalf("expected a policy-deny error naming the reason, got stderr=%q", stderr)
+	}
+	if env.handlerCalls["exec"] != 0 {
+		t.Errorf("the unified handler must never run for a denied command (%d calls)", env.handlerCalls["exec"])
+	}
+}
+
+// Companion to the deny tests above: produce / search are NOT a built-in-dangerous op
+// for either type, so with no asset-specific policy they must clear the policy check —
+// proving the deny tests above fail for the intended reason (a real, canonicalized policy
+// match), not because every command for these types is unconditionally rejected by the
+// test plumbing.
+func TestCmdExec_RocketMQProduceClearsCanonicalPolicyCheck(t *testing.T) {
+	env := setupOpsctlExecAssets(t)
+
+	origApproval := execApprovalFn
+	t.Cleanup(func() { execApprovalFn = origApproval })
+	execApprovalFn = func(_ context.Context, req approval.ApprovalRequest) (ApprovalResult, error) {
+		if req.Command != "message.write orders" {
+			t.Errorf("approval request Command = %q, want the canonicalized form %q", req.Command, "message.write orders")
+		}
+		return ApprovalResult{Decision: aictx.Allow, SessionID: "sess-rmq"}, nil
+	}
+
+	code := cmdExec(env.ctx, env.handlers, []string{"rmq-1", "--", "message produce orders"}, "")
+
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+	if env.handlerCalls["exec"] != 1 {
+		t.Errorf("unified exec handler ran %d times, want 1", env.handlerCalls["exec"])
+	}
+}
+
+func TestCmdExec_ElasticsearchSearchClearsCanonicalPolicyCheck(t *testing.T) {
+	env := setupOpsctlExecAssets(t)
+
+	origApproval := execApprovalFn
+	t.Cleanup(func() { execApprovalFn = origApproval })
+	execApprovalFn = func(_ context.Context, req approval.ApprovalRequest) (ApprovalResult, error) {
+		if req.Command != "document.read orders" {
+			t.Errorf("approval request Command = %q, want the canonicalized form %q", req.Command, "document.read orders")
+		}
+		return ApprovalResult{Decision: aictx.Allow, SessionID: "sess-es"}, nil
+	}
+
+	code := cmdExec(env.ctx, env.handlers, []string{"es-1", "--", "document search orders"}, "")
 
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
